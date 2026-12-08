@@ -89,7 +89,7 @@ Jaringan blockchain yang memproses transaksi dan menjalankan smart contract ArtC
 1. Aplikasi hanya mendukung file gambar atau dokumen dengan ukuran maksimal 10 MB.
 2. Sistem menggunakan SHA-256 sebagai algoritma hashing.
 3. Blockchain menggunakan Hyperledger Besu.
-4. Jaringan pengembangan menggunakan satu node Besu lokal.
+4. Jaringan pengembangan menggunakan Hyperledger Besu dengan konsensus QBFT dan empat validator; RPC aplikasi dilayani oleh node RPC jaringan lokal. Chain ID jaringan adalah 1337.
 5. Smart contract dikembangkan menggunakan Solidity.
 6. Pengguna tidak diwajibkan menggunakan MetaMask.
 7. Penyimpanan file menggunakan local storage.
@@ -333,7 +333,7 @@ Jika integrasi langsung dari Laravel dapat dilakukan dengan stabil, adapter terp
 
 ## 5.3 Lingkungan Blockchain
 
-MVP menggunakan satu node Hyperledger Besu pada lingkungan lokal.
+MVP menggunakan jaringan Hyperledger Besu lokal dengan konsensus QBFT dan empat validator. Aplikasi mengakses jaringan melalui RPC node yang tersedia pada `http://localhost:8545`; Chain ID jaringan adalah 1337.
 
 Tujuan konfigurasi ini:
 
@@ -343,9 +343,7 @@ Tujuan konfigurasi ini:
 - Memperoleh transaction hash dan transaction receipt.
 - Membaca data karya yang telah dicatat.
 
-MVP tidak mengklaim telah menguji toleransi kesalahan Byzantine atau konsensus multi-validator QBFT.
-
-Pengembangan berikutnya dapat menggunakan jaringan Besu QBFT dengan empat validator untuk mendemonstrasikan toleransi satu validator Byzantine.
+Konfigurasi QBFT empat validator menyediakan jaringan konsensus untuk demonstrasi lokal. Pengujian ketahanan terhadap kegagalan atau perilaku Byzantine validator memerlukan skenario pengujian tersendiri dan tidak otomatis dibuktikan hanya dengan menjalankan empat validator.
 
 ---
 
@@ -637,16 +635,14 @@ Fitur berikut tidak termasuk implementasi MVP:
 |---|---|
 | MetaMask Integration | Pengembangan berikutnya |
 | IPFS Decentralized Storage | Pengembangan berikutnya |
-| Multi-validator QBFT | Pengembangan berikutnya |
+| Pengujian toleransi kegagalan/Byzantine validator | Pengembangan berikutnya |
 | Blockchain Explorer khusus | Pengembangan berikutnya |
 | CreatorVault | Pengembangan berikutnya |
 | DesignTrace | Pengembangan berikutnya |
 | Ownership Transfer | Pengembangan berikutnya |
 | Flutter Mobile Application | Pengembangan berikutnya |
 
-MVP menggunakan satu node Besu lokal. Oleh karena itu, demonstrasi hanya membuktikan proses transaksi dan eksekusi smart contract pada jaringan lokal, bukan ketahanan konsensus multi-validator.
-
-Pengembangan lanjutan dapat menambahkan jaringan Besu QBFT dengan empat validator untuk menguji toleransi satu validator Byzantine.
+MVP menggunakan jaringan Besu QBFT empat validator pada lingkungan lokal dengan Chain ID 1337. Demonstrasi transaksi membuktikan integrasi aplikasi dengan jaringan tersebut; klaim ketahanan terhadap kegagalan atau perilaku Byzantine validator tetap memerlukan pengujian khusus.
 
 ---
 

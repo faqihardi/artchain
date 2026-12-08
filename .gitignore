@@ -15,6 +15,7 @@ cache/
 dist/
 build/
 coverage/
+docs/day*
 
 # IDE dan OS
 .vscode/

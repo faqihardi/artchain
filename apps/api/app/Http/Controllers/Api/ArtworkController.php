@@ -1,0 +1,104 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Artwork;
+use App\Services\ArtworkRegistrationService;
+use App\Services\ArtworkVerificationService;
+use App\Services\Blockchain\BlockchainException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class ArtworkController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        $artworks = $request->user()->artworks()
+            ->with('blockchainTransactions')
+            ->latest()
+            ->paginate(15);
+
+        return response()->json($artworks);
+    }
+
+    public function store(Request $request, ArtworkRegistrationService $registration): JsonResponse
+    {
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:10000'],
+            'file' => [
+                'required', 'file', 'max:10240',
+                'mimetypes:image/jpeg,image/png,image/gif,image/webp,application/pdf',
+            ],
+        ]);
+
+        try {
+            $artwork = $registration->register($request->user(), $validated, $request->file('file'));
+        } catch (BlockchainException $exception) {
+            $status = $exception->errorCode === 'artwork_already_registered' ? 409 : 503;
+
+            return response()->json([
+                'message' => 'Artwork could not be registered on the blockchain.',
+                'code' => $exception->errorCode,
+            ], $status);
+        }
+
+        return response()->json(['data' => $this->artworkData($artwork)], 201);
+    }
+
+    public function show(Request $request, Artwork $artwork): JsonResponse
+    {
+        abort_unless($artwork->user_id === $request->user()->id, 404);
+
+        return response()->json([
+            'data' => $this->artworkData($artwork->load('blockchainTransactions')),
+        ]);
+    }
+
+    public function verify(Request $request, ArtworkVerificationService $verification): JsonResponse
+    {
+        $validated = $request->validate([
+            'artwork_id' => ['required', 'string', 'max:255'],
+            'file' => [
+                'required', 'file', 'max:10240',
+                'mimetypes:image/jpeg,image/png,image/gif,image/webp,application/pdf',
+            ],
+        ]);
+
+        try {
+            return response()->json([
+                'data' => $verification->verify($validated['artwork_id'], $request->file('file')),
+            ]);
+        } catch (BlockchainException $exception) {
+            return response()->json([
+                'message' => 'Blockchain verification service is unavailable.',
+                'code' => $exception->errorCode,
+            ], 503);
+        }
+    }
+
+    private function artworkData(Artwork $artwork): array
+    {
+        $transaction = $artwork->blockchainTransactions->sortByDesc('id')->first();
+
+        return [
+            'id' => $artwork->id,
+            'artwork_id' => $artwork->artwork_id,
+            'title' => $artwork->title,
+            'description' => $artwork->description,
+            'original_filename' => $artwork->original_filename,
+            'mime_type' => $artwork->mime_type,
+            'file_size' => $artwork->file_size,
+            'file_hash' => $artwork->file_hash,
+            'creator_address' => $artwork->user->blockchain_address,
+            'registration_status' => $artwork->registration_status,
+            'transaction' => $transaction ? [
+                'transaction_hash' => $transaction->transaction_hash,
+                'block_number' => $transaction->block_number,
+                'status' => $transaction->status,
+            ] : null,
+            'created_at' => $artwork->created_at,
+        ];
+    }
+}
