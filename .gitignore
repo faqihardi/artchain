@@ -1,0 +1,48 @@
+# Environment dan secrets
+.env
+.env.*
+!.env.example
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Build dan cache
+artifacts/
+cache/
+dist/
+build/
+coverage/
+
+# IDE dan OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Private keys dan certificates
+*.pem
+*.key
+*.keystore
+*.p12
+*.pfx
+
+# Logs
+*.log
+
+# Runtime blockchain data
+data/
+logs/
+
+# Blockchain credentials and local deployment data
+*.secret
+*.password
+*.mnemonic
+*.jwt
+*.db
+*.sqlite
+
+# Generated Besu Quickstart network
+/besu-test-network/
