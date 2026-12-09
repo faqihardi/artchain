@@ -36,7 +36,7 @@ class ArtworkRegistrationService
                     'title' => $attributes['title'],
                     'description' => $attributes['description'] ?? null,
                     'file_path' => $path,
-                    'original_filename' => mb_substr(basename($file->getClientOriginalName()), 0, 255),
+                    'original_filename' => $this->safeOriginalFilename($file),
                     'mime_type' => $file->getMimeType() ?: 'application/octet-stream',
                     'file_size' => $file->getSize(),
                     'file_hash' => $fileHash,
@@ -76,6 +76,14 @@ class ArtworkRegistrationService
             $this->markFailed($artwork, 'blockchain_request_failed');
             throw new BlockchainException('Blockchain registration failed.', 'blockchain_request_failed');
         }
+    }
+
+    private function safeOriginalFilename(UploadedFile $file): string
+    {
+        $filename = basename(str_replace('\\', '/', $file->getClientOriginalName()));
+        $filename = preg_replace('/[\\x00-\\x1F\\x7F]/u', '', $filename) ?? '';
+
+        return mb_substr($filename !== '' ? $filename : 'upload', 0, 255);
     }
 
     private function markFailed(Artwork $artwork, string $errorCode): void

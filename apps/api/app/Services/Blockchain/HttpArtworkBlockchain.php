@@ -109,8 +109,8 @@ class HttpArtworkBlockchain implements ArtworkBlockchain
         } catch (RequestException $exception) {
             $payload = $exception->response->json();
             $code = is_array($payload) ? ($payload['code'] ?? null) : null;
-            if (is_string($code) && Str::startsWith($code, 'artwork_')) {
-                throw new BlockchainException('Blockchain transaction was rejected.', $code);
+            if (is_string($code) && (Str::startsWith($code, 'artwork_') || $code === 'transaction_outcome_unknown')) {
+                throw new BlockchainException('Blockchain transaction was rejected or needs reconciliation.', $code);
             }
 
             throw new BlockchainException('Blockchain adapter request failed.', 'blockchain_request_failed');

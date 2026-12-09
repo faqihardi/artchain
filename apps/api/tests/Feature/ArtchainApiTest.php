@@ -85,6 +85,29 @@ test('authenticated creator can upload an artwork and records confirmed transact
     Storage::disk('local')->assertExists($artwork->file_path);
 });
 
+test('uploaded original filename is stored without path or control characters', function () {
+    Storage::fake('local');
+    $user = creator();
+    $path = tempnam(sys_get_temp_dir(), 'artchain-name-');
+    $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pN8AAAAASUVORK5CYII=', true);
+    file_put_contents($path, $png);
+    $file = new UploadedFile($path, "../folder/unsafe\nname.png", 'image/png', null, true);
+
+    $blockchain = Mockery::mock(ArtworkBlockchain::class);
+    $blockchain->shouldReceive('register')->once()->andReturn([
+        'transaction_hash' => '0x'.str_repeat('b', 64),
+        'block_number' => 42,
+    ]);
+    app()->instance(ArtworkBlockchain::class, $blockchain);
+
+    $this->actingAs($user, 'sanctum')->postJson('/api/artworks', [
+        'title' => 'Filename safety',
+        'file' => $file,
+    ])->assertCreated();
+
+    expect(Artwork::query()->firstOrFail()->original_filename)->toBe('unsafename.png');
+});
+
 test('artwork registration rejects unsupported files and files over ten megabytes', function () {
     Storage::fake('local');
     $user = creator();
@@ -118,6 +141,25 @@ test('failed blockchain submission marks artwork failed and does not return succ
     ])->assertServiceUnavailable()->assertJsonPath('code', 'blockchain_unavailable');
 
     expect(Artwork::query()->firstOrFail()->registration_status)->toBe('failed');
+});
+
+test('unknown blockchain transaction outcome remains failed and is not retried automatically', function () {
+    Storage::fake('local');
+    $user = creator();
+    $blockchain = Mockery::mock(ArtworkBlockchain::class);
+    $blockchain->shouldReceive('register')->once()->andThrow(
+        new BlockchainException('Outcome requires reconciliation.', 'transaction_outcome_unknown')
+    );
+    app()->instance(ArtworkBlockchain::class, $blockchain);
+
+    $this->actingAs($user, 'sanctum')->postJson('/api/artworks', [
+        'title' => 'Outcome unknown',
+        'file' => fakePng(),
+    ])->assertServiceUnavailable()->assertJsonPath('code', 'transaction_outcome_unknown');
+
+    $artwork = Artwork::query()->firstOrFail();
+    expect($artwork->registration_status)->toBe('failed');
+    expect($artwork->blockchainTransactions()->first()->status)->toBe('failed');
 });
 
 test('creator can only view their own artworks', function () {

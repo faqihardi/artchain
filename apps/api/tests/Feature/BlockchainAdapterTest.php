@@ -53,6 +53,40 @@ test('adapter registration checks health and submits a bytes32 digest', function
     ]);
 });
 
+test('adapter maps duplicate registration errors for Laravel clients', function () {
+    Http::fake([
+        'adapter.test/health' => Http::response([
+            'chain_id' => 1337,
+            'contract_address' => '0x'.str_repeat('c', 40),
+        ]),
+        'adapter.test/artworks' => Http::response(['code' => 'artwork_already_registered'], 409),
+    ]);
+
+    try {
+        app(HttpArtworkBlockchain::class)->register('ART-DUPLICATE', '0x'.str_repeat('b', 40), str_repeat('a', 64));
+        test()->fail('Expected a duplicate registration exception.');
+    } catch (BlockchainException $exception) {
+        expect($exception->errorCode)->toBe('artwork_already_registered');
+    }
+});
+
+test('adapter maps an unknown transaction outcome for Laravel clients', function () {
+    Http::fake([
+        'adapter.test/health' => Http::response([
+            'chain_id' => 1337,
+            'contract_address' => '0x'.str_repeat('c', 40),
+        ]),
+        'adapter.test/artworks' => Http::response(['code' => 'transaction_outcome_unknown'], 503),
+    ]);
+
+    try {
+        app(HttpArtworkBlockchain::class)->register('ART-UNKNOWN', '0x'.str_repeat('b', 40), str_repeat('a', 64));
+        test()->fail('Expected an unknown transaction outcome exception.');
+    } catch (BlockchainException $exception) {
+        expect($exception->errorCode)->toBe('transaction_outcome_unknown');
+    }
+});
+
 test('adapter maps an artwork 404 to an explicit not found error', function () {
     Http::fake([
         'adapter.test/health' => Http::response([

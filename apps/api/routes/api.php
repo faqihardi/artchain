@@ -20,4 +20,5 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/artworks', [ArtworkController::class, 'index']);
     Route::post('/artworks', [ArtworkController::class, 'store']);
     Route::get('/artworks/{artwork}', [ArtworkController::class, 'show']);
+    Route::post('/artworks/{artwork}/audit', [ArtworkController::class, 'audit']);
 });

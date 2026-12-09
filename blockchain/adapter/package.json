@@ -1,0 +1,16 @@
+{
+  "name": "artchain-blockchain-adapter",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "ethers": "^6.17.0",
+    "express": "^5.1.0"
+  }
+}

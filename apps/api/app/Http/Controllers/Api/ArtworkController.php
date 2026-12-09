@@ -36,7 +36,7 @@ class ArtworkController extends Controller
         try {
             $artwork = $registration->register($request->user(), $validated, $request->file('file'));
         } catch (BlockchainException $exception) {
-            $status = $exception->errorCode === 'artwork_already_registered' ? 409 : 503;
+            $status = in_array($exception->errorCode, ['artwork_already_registered', 'artwork_registration_in_progress'], true) ? 409 : 503;
 
             return response()->json([
                 'message' => 'Artwork could not be registered on the blockchain.',
@@ -54,6 +54,27 @@ class ArtworkController extends Controller
         return response()->json([
             'data' => $this->artworkData($artwork->load('blockchainTransactions')),
         ]);
+    }
+
+    public function audit(Request $request, Artwork $artwork, ArtworkVerificationService $verification): JsonResponse
+    {
+        abort_unless($artwork->user_id === $request->user()->id, 404);
+
+        try {
+            return response()->json(['data' => $verification->audit($artwork->load('user'))]);
+        } catch (BlockchainException $exception) {
+            if ($exception->notFound) {
+                return response()->json([
+                    'message' => 'Artwork record is missing from the blockchain.',
+                    'code' => $exception->errorCode,
+                ], 404);
+            }
+
+            return response()->json([
+                'message' => 'Blockchain verification service is unavailable.',
+                'code' => $exception->errorCode,
+            ], 503);
+        }
     }
 
     public function verify(Request $request, ArtworkVerificationService $verification): JsonResponse
