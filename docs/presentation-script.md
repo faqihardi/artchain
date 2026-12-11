@@ -123,21 +123,27 @@ curl -s -X POST -F artwork_id=<ARTWORK_ID> -F file=@karya-asli.png \
 > "Vektor kedua — dan ini yang membedakan arsitektur kami dari aplikasi biasa: **bahkan manipulasi database oleh pihak dalam pun terdeteksi**. Mari saya berperan sebagai admin nakal yang mengubah hash di database langsung."
 
 ```sh
-# contoh SQLite — sesuaikan path dengan DB_DATABASE di apps/api/.env
+# 0. Catat hash asli karya id 1 (untuk pemulihan) — contoh output di bawah
+sqlite3 ~/Development/artchain/apps/api/database/database.sqlite \
+  'SELECT id, file_hash FROM artworks WHERE id = 1;'
+# → 1|8587b388215c...  (simpan nilai lengkapnya)
+
+# 1. Berperan sebagai admin nakal: ubah hash di database langsung
 sqlite3 ~/Development/artchain/apps/api/database/database.sqlite \
   "UPDATE artworks SET file_hash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' WHERE id = 1;"
-
-# ATAU bila demo memakai MySQL/MariaDB (kredensial sesuai apps/api/.env):
-# mysql -u root -p artchain -e "UPDATE artworks SET file_hash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' WHERE id = 1;"
 ```
 
 3. `[UI]` Jalankan audit karya itu lagi → hasil **MISMATCH**, dengan field `file_hash` masuk daftar ketidaksesuaian; perbandingan ditampilkan: database ≠ blockchain.
    > "Audit menemukan bahwa hash di database berbeda dari yang tercatat di blockchain. **Blockchain menjadi sumber kebenaran yang tidak bisa ditalangi** — perubahan pada database operasional hanya menghasilkan alarm, bukan pemalsuan."
-4. `[TERM]` **Pulihkan** nilai asli (dari detail karya sebelumnya), audit ulang → **MATCH** kembali. (Selalu tutup bersih.)
+4. `[TERM]` **Pulihkan** nilai asli dari langkah 0, audit ulang → **MATCH** kembali. (Selalu tutup bersih.)
 
 ```sh
 sqlite3 ~/Development/artchain/apps/api/database/database.sqlite \
-  "UPDATE artworks SET file_hash = '<HASH_ASLI>' WHERE id = 1;"
+  "UPDATE artworks SET file_hash = '<HASH_ASLI_DARI_LANGKAH_0>' WHERE id = 1;"
+
+# verifikasi pulih
+sqlite3 ~/Development/artchain/apps/api/database/database.sqlite \
+  'SELECT id, file_hash FROM artworks WHERE id = 1;'
 ```
 
 ### 6c. Percobaan perubahan langsung di blockchain → DITOLAK `[TERM]`
