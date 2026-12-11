@@ -42,7 +42,7 @@ artchain/
 │   ├── scripts/      # deploy, set-registrar, test live network
 │   ├── test/         # test mocha di jaringan simulasi lokal
 │   └── adapter/      # service Node.js/ethers (satu-satunya signer)
-├── besu-test-network/ # quickstart QBFT 4 validator (docker compose, di-ignore Git)
+├── besu-test-network/ # quickstart QBFT 4 validator (docker compose, di-ignore Git — kunci validator; dokumentasi: docs/besu-network.md)
 └── docs/             # SRS, handoff harian, testing report, demo script
 ```
 
