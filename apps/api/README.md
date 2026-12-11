@@ -1,58 +1,56 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# ArtChain API (Laravel)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Backend MVP ArtChain: autentikasi Sanctum, pengelolaan karya, hashing SHA-256, storage file, dan integrasi blockchain via adapter. Spesifikasi lengkap ada di `docs/srs.md`, konfigurasi ada di `docs/day-2-api-setup.md`.
 
-## About Laravel
+## Setup
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
-
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```sh
+composer install
+cp .env.example .env   # lalu isi nilai di bawah
+php artisan key:generate
+php artisan migrate
+php artisan serve      # http://127.0.0.1:8000
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Variabel `.env` yang penting:
 
-## Contributing
+| Variabel | Catatan |
+|---|---|
+| `DB_*` | MySQL/MariaDB untuk dev/demo; test memakai SQLite `:memory:` otomatis |
+| `BLOCKCHAIN_CHAIN_ID` | `1337` — divalidasi terhadap `/health` adapter |
+| `ARTWORK_REGISTRY_ADDRESS` | Address deployment aktif; harus sama dengan adapter |
+| `BLOCKCHAIN_ADAPTER_URL` | `http://127.0.0.1:3001` |
+| `BLOCKCHAIN_ADAPTER_TOKEN` | Sama dengan adapter; jangan pernah di-commit/log |
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Endpoint (`/api`)
 
-## Code of Conduct
+| Method | Path | Auth | Fungsi |
+|---|---|---|---|
+| POST | `/register` | – | Buat akun + `blockchain_address` platform + token |
+| POST | `/login` | – | Login; address tetap sama di login berikutnya |
+| POST | `/artworks/verify` | – | Verifikasi publik: `artwork_id` + `file` → `VERIFIED`/`TAMPERED`/`NOT_FOUND` |
+| GET | `/artworks/{id}/file` | token (header atau `?token=`) | Stream file asli untuk pemilik (preview `<img>`/`<iframe>`) |
+| GET | `/user` | Bearer | Identitas user aktif |
+| POST | `/logout` | Bearer | Hapus token aktif |
+| GET | `/artworks` | Bearer | Daftar karya milik creator (paginasi) |
+| POST | `/artworks` | Bearer | Upload + registrasi (`title`, `description?`, `file` ≤10 MB; JPEG/PNG/GIF/WebP/PDF) |
+| GET | `/artworks/{id}` | Bearer | Detail karya + transaksi (hanya pemilik) |
+| POST | `/artworks/{id}/audit` | Bearer | Bandingkan DB ↔ storage ↔ chain (`MATCH`/`MISMATCH`, read-only) |
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Kode error aman: `422` validasi, `409` `artwork_already_registered` / `artwork_registration_in_progress`, `503` `blockchain_unavailable` / `chain_id_mismatch`, `404` `artwork_not_found`.
 
-## Security Vulnerabilities
+## Testing
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```sh
+php artisan test
+```
 
-## License
+Feature test (Pest, SQLite `:memory:`, adapter di-mock via `Http::fake`) mencakup: auth persisten + penolakan password salah, upload valid/invalid, hashing, status `confirmed`/`failed` + larangan retry otomatis, otorisasi antar-user, verify VERIFIED/TAMPERED/NOT_FOUND + logging, dan audit MATCH/MISMATCH.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Struktur kunci
+
+- `app/Http/Controllers/Api/` — AuthController, ArtworkController.
+- `app/Services/ArtworkRegistrationService.php` — hash stream → simpan `pending` → receipt → `confirmed`/`failed`.
+- `app/Services/ArtworkVerificationService.php` — verify publik + audit tiga arah (DB/storage/chain).
+- `app/Services/Blockchain/` — kontrak `ArtworkBlockchain`, implementasi HTTP, `BlockchainException` berkode aman.
+- `config/blockchain.php` — sumber konfigurasi blockchain dari env.

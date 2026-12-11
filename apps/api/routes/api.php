@@ -8,6 +8,9 @@ use Illuminate\Support\Facades\Route;
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/artworks/verify', [ArtworkController::class, 'verify']);
+// Di luar auth:sanctum: elemen <img>/<iframe> tidak bisa mengirim header, jadi
+// controller memvalidasi token Sanctum sendiri (header Bearer atau ?token=).
+Route::get('/artworks/{artwork}/file', [ArtworkController::class, 'file']);
 
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/user', fn (Request $request) => response()->json(['data' => [

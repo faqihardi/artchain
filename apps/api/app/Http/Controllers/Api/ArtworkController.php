@@ -7,8 +7,12 @@ use App\Models\Artwork;
 use App\Services\ArtworkRegistrationService;
 use App\Services\ArtworkVerificationService;
 use App\Services\Blockchain\BlockchainException;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\PersonalAccessToken;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ArtworkController extends Controller
 {
@@ -54,6 +58,17 @@ class ArtworkController extends Controller
         return response()->json([
             'data' => $this->artworkData($artwork->load('blockchainTransactions')),
         ]);
+    }
+
+    public function file(Request $request, Artwork $artwork): StreamedResponse
+    {
+        $token = $request->bearerToken() ?? (string) $request->query('token');
+        $accessToken = $token !== '' ? PersonalAccessToken::findToken($token) : null;
+        abort_if($accessToken === null, 401);
+        abort_unless($accessToken->tokenable_type === User::class && $accessToken->tokenable_id === $artwork->user_id, 404);
+        abort_unless(Storage::disk('local')->exists($artwork->file_path), 404);
+
+        return Storage::disk('local')->response($artwork->file_path, $artwork->original_filename);
     }
 
     public function audit(Request $request, Artwork $artwork, ArtworkVerificationService $verification): JsonResponse

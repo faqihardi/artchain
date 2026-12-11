@@ -1,0 +1,58 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Token semantik ala shadcn/ui — nilai rgb triplet agar utilitas Tailwind mendukung modifier alpha. */
+:root {
+  color-scheme: light;
+  --canvas: 241 245 249;      /* slate-100 — latar aplikasi, off-white agak gelap */
+  --surface: 255 255 255;     /* kartu / panel */
+  --subtle: 248 250 252;      /* slate-50 — permukaan sekunder di dalam kartu */
+  --line: 226 232 240;        /* slate-200 — border */
+  --ink: 15 23 42;            /* slate-900 — teks judul/kuat */
+  --body: 51 65 85;           /* slate-600 — teks utama */
+  --muted: 100 116 139;       /* slate-500 — teks sekunder */
+  --accent: 15 23 42;         /* primer (tombol utama) */
+  --accent-fg: 255 255 255;
+  --ring: 148 163 184;        /* slate-400 — focus ring */
+  --ok-bg: 236 253 245;
+  --ok-border: 167 243 208;
+  --ok-text: 4 120 87;
+  --warn-bg: 254 251 235;
+  --warn-border: 253 230 138;
+  --warn-text: 146 64 14;
+  --danger-bg: 254 242 242;
+  --danger-border: 254 202 202;
+  --danger-text: 185 28 28;
+}
+
+.dark {
+  color-scheme: dark;
+  --canvas: 2 6 23;           /* slate-950 */
+  --surface: 15 23 42;        /* slate-900 */
+  --subtle: 30 41 59;         /* slate-800 */
+  --line: 30 41 59;
+  --ink: 241 245 249;         /* slate-100 */
+  --body: 203 213 225;        /* slate-300 */
+  --muted: 148 163 184;       /* slate-400 */
+  --accent: 226 232 240;      /* slate-200 — primer terbalik seperti shadcn */
+  --accent-fg: 15 23 42;
+  --ring: 71 85 105;          /* slate-600 */
+  --ok-bg: 6 44 33;
+  --ok-border: 6 78 59;
+  --ok-text: 110 231 183;
+  --warn-bg: 45 34 6;
+  --warn-border: 113 63 18;
+  --warn-text: 252 211 77;
+  --danger-bg: 45 12 12;
+  --danger-border: 127 29 29;
+  --danger-text: 252 165 165;
+}
+
+:root { font-family: 'Poppins', Arial, sans-serif; color: rgb(var(--body)); background: rgb(var(--canvas)); font-synthesis: none; text-rendering: optimizeLegibility; }
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button, input, textarea { font: inherit; }
+::selection { background: rgb(var(--line)); color: rgb(var(--ink)); }
+:focus-visible { outline-color: rgb(var(--ring)); }

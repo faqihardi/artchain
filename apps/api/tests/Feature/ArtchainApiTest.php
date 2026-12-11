@@ -57,6 +57,32 @@ test('creator can register and login with a persistent blockchain identity', fun
     ])->assertOk()->assertJsonPath('data.blockchain_address', $address);
 });
 
+test('login rejects incorrect password without revealing account existence (TC-003)', function () {
+    User::factory()->create([
+        'email' => 'creator@example.test',
+        'password' => 'StrongPassword1!',
+        'blockchain_address' => '0x'.bin2hex(random_bytes(20)),
+    ]);
+
+    $wrongPassword = $this->postJson('/api/login', [
+        'email' => 'creator@example.test',
+        'password' => 'WrongPassword1!',
+    ]);
+
+    $unknownEmail = $this->postJson('/api/login', [
+        'email' => 'ghost@example.test',
+        'password' => 'WrongPassword1!',
+    ]);
+
+    $wrongPassword->assertStatus(422)
+        ->assertJsonValidationErrors(['email'])
+        ->assertJsonPath('errors.email.0', 'The provided credentials are incorrect.');
+
+    // Email yang tidak terdaftar mendapat pesan identik (tidak membocorkan keberadaan akun).
+    $unknownEmail->assertStatus(422)
+        ->assertJsonPath('errors.email.0', $wrongPassword->json('errors.email.0'));
+});
+
 test('authenticated creator can upload an artwork and records confirmed transaction', function () {
     Storage::fake('local');
     $user = creator();

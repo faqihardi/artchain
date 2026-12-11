@@ -1,57 +1,46 @@
-# Sample Hardhat 3 Project (`mocha` and `ethers`)
+# ArtChain Blockchain
 
-This project showcases a Hardhat 3 project using `mocha` for tests and the `ethers` library for Ethereum interactions.
+Pengembangan smart contract `ArtworkRegistry` (Solidity 0.8.39, Hardhat 3 + ethers v6) dan adapter Node.js yang menjadi satu-satunya penanda tangan transaksi.
 
-To learn more about Hardhat 3, please visit the [Getting Started guide](https://hardhat.org/docs/getting-started#getting-started-with-hardhat-3). To share your feedback, join our [Hardhat 3](https://hardhat.org/hardhat3-telegram-group) Telegram group or [open an issue](https://github.com/NomicFoundation/hardhat/issues/new) in our GitHub issue tracker.
+## ArtworkRegistry
 
-## Project Overview
+- `registerArtwork(string artworkId, address creator, bytes32 fileHash)` — hanya registrar terdaftar (`onlyRegistrar`); menolak ID kosong, creator nol, hash nol, dan ID duplikat.
+- `getArtwork(string artworkId)` — baca data; revert `Artwork not found` bila belum terdaftar.
+- `verifyArtwork(string artworkId, bytes32 currentFileHash)` — `true` bila hash sama, `false` bila beda atau ID tidak ada.
+- `setRegistrar(address, bool)` — hanya owner; mengatur otorisasi registrar (event `RegistrarUpdated`).
+- Tidak ada fungsi ubah/hapus: data bersifat append-only.
 
-This example project includes:
+`fileHash` adalah SHA-256 file dalam format `bytes32` (`0x` + 64 hex) — dihitung oleh Laravel, bukan di sini.
 
-- A simple Hardhat configuration file.
-- Foundry-compatible Solidity unit tests.
-- TypeScript integration tests using `mocha` and ethers.js
-- Examples demonstrating how to connect to different types of networks, including locally simulating OP mainnet.
+## Perintah
 
-## Usage
-
-### Running Tests
-
-To run all the tests in the project, execute the following command:
-
-```shell
-npx hardhat test
+```sh
+npx hardhat compile                      # kompilasi
+npx hardhat test mocha                   # test di jaringan simulasi lokal (tanpa Besu)
+npx hardhat run scripts/deploy.ts --network besu   # deploy ke Besu lokal
 ```
 
-You can also selectively run the Solidity or `mocha` tests:
+Akun deploy diambil dari configuration variable `BESU_PRIVATE_KEY`:
 
-```shell
-npx hardhat test solidity
-npx hardhat test mocha
+```sh
+npx hardhat keystore set BESU_PRIVATE_KEY
 ```
 
-### Make a deployment to Sepolia
+Jaringan `besu` di `hardhat.config.ts` mengarah ke `http://localhost:8545` (Chain ID 1337) — network quickstart di `besu-test-network/` harus hidup dulu. **Address kontrak berubah setiap deploy ulang**: perbarui `ARTWORK_REGISTRY_ADDRESS` di `blockchain/adapter/.env` dan `apps/api/.env`.
 
-This project includes an example Ignition module to deploy the contract. You can deploy this module to a locally simulated chain or to Sepolia.
+## Scripts
 
-To run the deployment to a local chain:
+| Script | Fungsi |
+|---|---|
+| `scripts/deploy.ts` | Deploy + tampilkan address, tx hash, dan owner |
+| `scripts/set-registrar.ts` | Cek/otorisasi application signer sebagai registrar (idempoten). `ARTWORK_REGISTRY_ADDRESS=0x… REGISTRAR_ADDRESS=0x… npx hardhat run scripts/set-registrar.ts --network besu` |
+| `scripts/test-contract.ts` | Uji registrasi + verifikasi di network aktif |
+| `scripts/test-authorization.ts` | TC-013: pastikan akun tanpa otorisasi ditolak di network aktif |
 
-```shell
-npx hardhat ignition deploy ignition/modules/Counter.ts
-```
+## Test
 
-To run the deployment to Sepolia, you need an account with funds to send the transaction. The provided Hardhat configuration includes a Configuration Variable called `SEPOLIA_PRIVATE_KEY`, which you can use to set the private key of the account you want to use.
+`npx hardhat test mocha` menjalankan `test/ArtworkRegistry.test.ts` di jaringan simulasi (EDR), mencakup TC-012/013/015 pada level kontrak: penyimpanan data, verify hash sama/beda, penolakan duplikat, penolakan non-registrar, validasi input, dan aturan `setRegistrar`. Test live network (`scripts/test-*.ts`) dijalankan terpisah saat Besu hidup.
 
-You can set the `SEPOLIA_PRIVATE_KEY` variable using the `hardhat-keystore` plugin or by setting it as an environment variable.
+## Adapter
 
-To set the `SEPOLIA_PRIVATE_KEY` config variable using `hardhat-keystore`:
-
-```shell
-npx hardhat keystore set SEPOLIA_PRIVATE_KEY
-```
-
-After setting the variable, you can run the deployment with the Sepolia network:
-
-```shell
-npx hardhat ignition deploy --network sepolia ignition/modules/Counter.ts
-```
+Lihat `adapter/README.md`. Ringkas: HTTP service di `127.0.0.1:3001` dengan `/health`, `POST /artworks`, `GET /artworks/:artworkId`; semua endpoint wajib bearer token; konfigurasi lengkap di `adapter/.env.example`. Adapter tidak pernah menerima contract address, ABI, atau method arbitrer dari request.

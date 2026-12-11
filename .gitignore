@@ -16,6 +16,8 @@ dist/
 build/
 coverage/
 docs/day*
+docs/demo*
+docs/testing*
 
 # IDE dan OS
 .vscode/
