@@ -123,9 +123,12 @@ curl -s -X POST -F artwork_id=<ARTWORK_ID> -F file=@karya-asli.png \
 > "Vektor kedua — dan ini yang membedakan arsitektur kami dari aplikasi biasa: **bahkan manipulasi database oleh pihak dalam pun terdeteksi**. Mari saya berperan sebagai admin nakal yang mengubah hash di database langsung."
 
 ```sh
-# contoh SQLite (sesuaikan bila demo memakai MySQL/MariaDB — perintah SQL-nya sama)
+# contoh SQLite — sesuaikan path dengan DB_DATABASE di apps/api/.env
 sqlite3 ~/Development/artchain/apps/api/database/database.sqlite \
   "UPDATE artworks SET file_hash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' WHERE id = 1;"
+
+# ATAU bila demo memakai MySQL/MariaDB (kredensial sesuai apps/api/.env):
+# mysql -u root -p artchain -e "UPDATE artworks SET file_hash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855' WHERE id = 1;"
 ```
 
 3. `[UI]` Jalankan audit karya itu lagi → hasil **MISMATCH**, dengan field `file_hash` masuk daftar ketidaksesuaian; perbandingan ditampilkan: database ≠ blockchain.
@@ -142,7 +145,14 @@ sqlite3 ~/Development/artchain/apps/api/database/database.sqlite \
 > "Vektor ketiga: bagaimana jika seseorang menyerang langsung ke blockchain — mencoba menulis data palsu dari akun yang tidak berhak? Kontrak tidak menyediakan fungsi ubah data sama sekali, jadi satu-satunya serangan yang mungkin adalah registrasi dari akun tak berwenang — dan itu wajib ditolak."
 
 ```sh
+# (sekali saja sebelum rekam) isi keystore dengan kunci owner —
+# kunci yang sama dengan BLOCKCHAIN_SIGNER_PRIVATE_KEY di blockchain/adapter/.env
+# (owner kontrak = signer adapter, terverifikasi di Hari 4)
 cd ~/Development/artchain/blockchain
+npx hardhat keystore set BESU_PRIVATE_KEY   # paste kunci saat diminta
+
+# TC-013 live: registrasi dari akun tak berwenang
+ADDR=$(grep '^ARTWORK_REGISTRY_ADDRESS=' adapter/.env | tr -d '\r"' | cut -d= -f2)
 ARTWORK_REGISTRY_ADDRESS=$ADDR npx hardhat run scripts/test-authorization.ts --network besu
 # → "BERHASIL: transaksi ditolak oleh smart contract"
 ```
@@ -154,14 +164,26 @@ ARTWORK_REGISTRY_ADDRESS=$ADDR npx hardhat run scripts/test-authorization.ts --n
 > "Karena QBFT adalah algoritma Byzantine Fault Tolerant dengan aturan 3f+1, empat validator mentolerir **satu** validator bermasalah. Buktinya dengan mematikan satu validator — chain harus tetap berjalan."
 
 ```sh
+# T0 — catat tinggi blok sekarang (hasil hex, mis. 0x1a2)
+curl -s -X POST -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' http://localhost:8545
+
+# T1 — matikan SATU validator lalu cek dua kali
 docker stop besu-test-network-validator1-1
+sleep 12
+curl -s -X POST -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' http://localhost:8545   # cek 1: mungkin masih tahan (round change)
 sleep 15
 curl -s -X POST -H 'Content-Type: application/json' \
-  -d '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' http://localhost:8545   # nomor blok tetap naik
+  -d '{"jsonrpc":"2.0","method":"eth_blockNumber","params":[],"id":1}' http://localhost:8545   # cek 2: HARUS lebih besar dari T0
+
+# T2 — hidupkan kembali
 docker start besu-test-network-validator1-1
 ```
 
-> "Blok terus diproduksi dengan tiga validator — quorum 3 dari 4. Dua validator mati akan menghentikan produksi blok, tetapi **tidak pernah** menghasilkan blok palsu: safety QBFT dijaga oleh tanda tangan kriptografis. Batasannya jujur kami catat: validator berjalan di satu mesin, jadi ini membuktikan toleransi di level protokol; penyebaran lintas host adalah pekerjaan lanjutan."
+> "Blok terus diproduksi dengan tiga validator — quorum 3 dari 4. Catatan teknis: setelah satu validator mati, bisa ada jeda ±10 detik (round change QBFT) sebelum blok berikutnya — itulah kenapa cek dilakukan dua kali. Dua validator mati akan menghentikan produksi blok, tetapi **tidak pernah** menghasilkan blok palsu: safety QBFT dijaga tanda tangan kriptografis. Batasannya jujur kami catat: validator berjalan di satu mesin, jadi ini membuktikan toleransi di level protokol; penyebaran lintas host adalah pekerjaan lanjutan."
+
+Peringatan praktis: jangan pernah stop dua validator sekaligus dalam demo ini — produksi blok berhenti total (f=1) dan proses rekaman jadi berantakan. Bila sampai terjadi, hidupkan kembali dengan `docker start` dan tunggu blok lanjut — tidak ada data yang hilang.
 
 ---
 
